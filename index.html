@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Device Not Supported</title>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+body{
+    font-family:Arial,sans-serif;
+    background:#111;
+    color:white;
+}
+
+#lockScreen{
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    height:100vh;
+}
+
+.card{
+    background:#1e1e1e;
+    padding:40px;
+    border-radius:15px;
+    text-align:center;
+    max-width:600px;
+}
+
+#secretTitle{
+    color:red;
+    cursor:pointer;
+}
+
+#hub{
+    display:none;
+    padding:20px;
+}
+
+.panel{
+    background:#1e1e1e;
+    padding:20px;
+    border-radius:12px;
+    margin-bottom:15px;
+}
+
+button{
+    padding:10px 15px;
+    margin:5px;
+    cursor:pointer;
+}
+
+.game{
+    display:none;
+}
+
+.board{
+    display:grid;
+    grid-template-columns:repeat(3,100px);
+    gap:5px;
+}
+
+.cell{
+    width:100px;
+    height:100px;
+    background:#333;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    font-size:40px;
+    cursor:pointer;
+}
+
+canvas{
+    background:#222;
+    border:1px solid white;
+}
+
+#arena{
+    width:700px;
+    height:400px;
+    background:#333;
+    position:relative;
+    overflow:hidden;
+}
+</style>
+</head>
+<body>
+
+<div id="lockScreen">
+    <div class="card">
+        <h1 id="secretTitle">Your Device Is Not Supported</h1>
+        <p>
+            Unfortunately, this website does not currently support your device or browser.
+        </p>
+    </div>
+</div>
+
+<div id="hub">
+
+    <div class="panel">
+        <h2>Admin Tools</h2>
+
+        <p>Total Games Opened:
+            <span id="gamesPlayed">0</span>
+        </p>
+
+        <p>Best Flappy Score:
+            <span id="bestFlappy">0</span>
+        </p>
+
+        <button onclick="resetStats()">
+            Reset Statistics
+        </button>
+    </div>
+
+    <div class="panel">
+        <h2>Game Menu</h2>
+
+        <button onclick="showGame('ttt')">
+            Tic-Tac-Toe vs Robot
+        </button>
+
+        <button onclick="showGame('flappy')">
+            Flappy Bird
+        </button>
+
+        <button onclick="showGame('zombie')">
+            Kill The Zombie
+        </button>
+    </div>
+
+    <div id="ttt" class="panel game">
+
+        <h2>Tic-Tac-Toe vs Robot</h2>
+
+        <p id="tttStatus">Your turn</p>
+
+        <div class="board" id="board"></div>
+
+        <button onclick="resetTTT()">
+            Restart
+        </button>
+
+    </div>
+
+    <div id="flappy" class="panel game">
+
+        <h2>Flappy Bird</h2>
+
+        <p>Press SPACE to jump</p>
+
+        <canvas id="flappyCanvas"
+                width="400"
+                height="500"></canvas>
+
+    </div>
+
+    <div id="zombie" class="panel game">
+
+        <h2>Kill The Zombie</h2>
+
+        <p>Score:
+            <span id="zombieScore">0</span>
+        </p>
+
+        <div id="arena"></div>
+
+    </div>
+
+</div>
+
+<script>
+
+const PASSWORD="kimi:1305";
+
+let stats=
+JSON.parse(
+localStorage.getItem("hubStats")
+||
+'{"played":0,"best":0}'
+);
+
+function saveStats(){
+    localStorage.setItem(
+        "hubStats",
+        JSON.stringify(stats)
+    );
+
+    document.getElementById("gamesPlayed")
+    .textContent=stats.played;
+
+    document.getElementById("bestFlappy")
+    .textContent=stats.best;
+}
+
+saveStats();
+
+document
+.getElementById("secretTitle")
+.addEventListener("dblclick",()=>{
+
+    let p=prompt("Please enter password:");
+
+    if(p===PASSWORD){
+
+        document.getElementById("lockScreen")
+        .style.display="none";
+
+        document.getElementById("hub")
+        .style.display="block";
+    }
+
+});
+
+function resetStats(){
+
+    stats={
+        played:0,
+        best:0
+    };
+
+    saveStats();
+}
+
+function showGame(id){
+
+    document
+    .querySelectorAll(".game")
+    .forEach(g=>g.style.display="none");
+
+    document
+    .getElementById(id)
+    .style.display="block";
+
+    stats.played++;
+
+    saveStats();
+}
+
+let boardState=
+["","","","","","","","",""];
+
+const board=
+document.getElementById("board");
+
+for(let i=0;i<9;i++){
+
+    const cell=
+    document.createElement("div");
+
+    cell.className="cell";
+
+    cell.onclick=()=>playerMove(i);
+
+    board.appendChild(cell);
+}
+
+function drawBoard(){
+
+    [...board.children]
+    .forEach((c,i)=>{
+
+        c.textContent=
+        boardState[i];
+    });
+}
+
+function checkWin(player){
+
+    const wins=[
+        [0,1,2],
+        [3,4,5],
+        [6,7,8],
+        [0,3,6],
+        [1,4,7],
+        [2,5,8],
+        [0,4,8],
+        [2,4,6]
+    ];
+
+    return wins.some(line=>
+        line.every(i=>
+            boardState[i]===player
+        )
+    );
+}
+
+function playerMove(i){
+
+    if(boardState[i]!="")
+        return;
+
+    boardState[i]="X";
+
+    drawBoard();
+
+    if(checkWin("X")){
+
+        tttStatus.textContent=
+        "You Win!";
+
+        return;
+    }
+
+    robotMove();
+}
+
+function robotMove(){
+
+    let empty=[];
+
+    boardState.forEach((v,i)=>{
+
+        if(v==="")
+            empty.push(i);
+    });
+
+    if(empty.length===0)
+        return;
+
+    let move=
+    empty[
+        Math.floor(
+            Math.random()*empty.length
+        )
+    ];
+
+    boardState[move]="O";
+
+    drawBoard();
+
+    if(checkWin("O")){
+
+        tttStatus.textContent=
+        "Robot Wins!";
+    }
+}
+
+function resetTTT(){
+
+    boardState=
+    ["","","","","","","","",""];
+
+    tttStatus.textContent=
+    "Your turn";
+
+    drawBoard();
+}
+
+drawBoard();
+
+const canvas=
+document.getElementById("flappyCanvas");
+
+const ctx=
+canvas.getContext("2d");
+
+let birdY=200;
+let velocity=0;
+let score=0;
+
+let pipes=[
+    {x:400,gap:200}
+];
+
+document.addEventListener(
+"keydown",
+e=>{
+
+    if(e.code==="Space")
+        velocity=-6;
+});
+
+setInterval(()=>{
+
+    if(
+        document
+        .getElementById("flappy")
+        .style.display!="block"
+    ) return;
+
+    velocity+=0.4;
+    birdY+=velocity;
+
+    ctx.clearRect(
+        0,0,
+        canvas.width,
+        canvas.height
+    );
+
+    ctx.fillRect(
+        50,
+        birdY,
+        20,
+        20
+    );
+
+    pipes.forEach(pipe=>{
+
+        pipe.x-=2;
+
+        ctx.fillRect(
+            pipe.x,
+            0,
+            30,
+            pipe.gap-60
+        );
+
+        ctx.fillRect(
+            pipe.x,
+            pipe.gap+60,
+            30,
+            500
+        );
+    });
+
+    if(
+        pipes[pipes.length-1].x<250
+    ){
+
+        pipes.push({
+            x:400,
+            gap:100+
+            Math.random()*250
+        });
+
+        score++;
+    }
+
+    pipes=
+    pipes.filter(
+        p=>p.x>-50
+    );
+
+    ctx.fillText(
+        "Score: "+score,
+        10,
+        20
+    );
+
+    if(
+        birdY<0 ||
+        birdY>500
+    ){
+
+        if(score>stats.best){
+
+            stats.best=score;
+
+            saveStats();
+        }
+
+        birdY=200;
+        velocity=0;
+        score=0;
+
+        pipes=[
+            {x:400,gap:200}
+        ];
+    }
+
+},20);
+
+let zombieScore=0;
+
+const arena=
+document.getElementById("arena");
+
+function spawnZombie(){
+
+    if(
+        document
+        .getElementById("zombie")
+        .style.display!="block"
+    ) return;
+
+    let z=
+    document.createElement("div");
+
+    z.textContent="🧟";
+
+    z.style.position="absolute";
+    z.style.fontSize="40px";
+
+    z.style.left=
+    Math.random()*650+"px";
+
+    z.style.top=
+    Math.random()*350+"px";
+
+    z.onclick=()=>{
+
+        zombieScore++;
+
+        document
+        .getElementById(
+            "zombieScore"
+        )
+        .textContent=
+        zombieScore;
+
+        z.remove();
+    };
+
+    arena.appendChild(z);
+
+    setTimeout(
+        ()=>z.remove(),
+        3000
+    );
+}
+
+setInterval(
+    spawnZombie,
+    1000
+);
+
+</script>
+
+</body>
+</html>
